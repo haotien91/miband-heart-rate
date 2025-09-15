@@ -1,16 +1,25 @@
 # Mi Band Heart Rate Monitor
 
-實時監控小米手環心率數據的 Next.js 應用程式，使用藍牙低功耗廣播（無需配對）。
+實時監控小米手環心率數據的 Next.js + Python FastAPI 應用程式，使用藍牙低功耗廣播（無需配對）。
 
 ## 專案目的
 
-大多數現有的 Mi Band 專案無法正確連接 Mi Band 7，主要問題包括：
+解決嵌入式系統（如 NXP imx.93）上 Mi Band 7 藍牙連接問題：
+- Node.js Noble 在 ARM 系統上經常失敗
+- Python Bleak 對嵌入式系統支援更好
+- 提供雙後端選擇：Node.js（macOS/開發）+ Python（嵌入式/生產）
 
-- 心率數據解析邏輯錯誤
-- Noble 庫版本過舊
-- 設備檢測方法不正確
+## 架構選擇
 
-本專案解決了這些問題，提供可正常運作的 Mi Band 7 心率監控解決方案。
+### 選項 1：Node.js 後端（開發用）
+```
+Mi Band → Node.js (Noble) → WebSocket → Next.js Frontend
+```
+
+### 選項 2：Python 後端（嵌入式/生產用）
+```
+Mi Band → Python (Bleak) → FastAPI/SSE → Next.js Frontend
+```
 
 ## 主要功能
 
@@ -18,104 +27,176 @@
 - 📱 **多設備選擇** - 支援同時檢測多個 Mi Band 設備
 - 📊 **統計數據** - 顯示最小值、最大值、平均值
 - 📈 **即時圖表** - 心率趨勢視覺化
-- 🔗 **WebSocket 連線** - 即時數據串流
+- 🔗 **雙重連線** - WebSocket 或 Server-Sent Events
+- 🖥️ **跨平台** - macOS/Linux/Windows + ARM 嵌入式系統
 
-## 技術架構
+## 快速開始
 
-- **前端**: Next.js 15 + React 19 + TypeScript
-- **後端**: Node.js + @abandonware/noble
-- **通訊**: WebSocket 即時數據傳輸
-- **UI**: Tailwind CSS + Lucide React 圖標
-- **圖表**: Recharts
-
-## 安裝使用
-
-### 系統需求
-
-- Node.js 18+
-- 藍牙適配器
-- Mi Band 4/5/6/7/8/9/10
-- macOS/Linux/Windows
-
-### 快速開始
-
+### 安裝依賴
 ```bash
-# 安裝依賴
 npm install
+```
 
-# 同時啟動前後端
+### 選項 1：使用 Node.js 後端
+```bash
+# 同時啟動 Node.js 後端和前端
 npm run dev:full
 
-# 開啟瀏覽器
+# 或分別啟動
+npm run scanner  # Node.js 藍牙掃描後端
+npm run dev      # Next.js 前端
+```
+
+### 選項 2：使用 Python 後端
+```bash
+# 安裝 Python 依賴
+cd backend-python
+pip install -r requirements.txt
+cd ..
+
+# 同時啟動 Python 後端和前端
+npm run dev:python
+
+# 或分別啟動
+npm run python-backend  # Python FastAPI 後端
+npm run dev             # Next.js 前端
+```
+
+### 開啟瀏覽器
+```
 http://localhost:3000
 ```
 
-### 使用步驟
+## 使用步驟
 
 1. **啟動 Mi Band 心率測量**
-
-   - 開啟米動健康 app
+   - 開啟米動健康/Zepp Life app
    - 開始運動或手動測量心率
-2. **選擇設備**
 
+2. **選擇設備**
    - 應用程式自動掃描 Mi Band 設備
    - 點擊你的設備開始監控
-3. **查看數據**
 
+3. **查看數據**
    - 即時心率顯示
    - 統計數據和趨勢圖表
 
-## 核心技術實現
+## 後端技術對比
 
-### 心率數據解析（針對 Mi Band 7 修正）
+### Node.js 後端
+**優點：**
+- ✅ 開發簡單，單一語言環境
+- ✅ WebSocket 延遲較低
 
-```javascript
-// 正確的解析方法
-const hex = manufacturerData.toString('hex');
-const heartRateHex = hex.substring(10, 12); // 第6個字節
-const heartRate = parseInt(heartRateHex, 16);
+**缺點：**
+- ❌ ARM 系統相容性問題
+- ❌ Noble 庫依賴複雜
 
-// 範例：570102020150ff... → "50" = 80 BPM
+### Python 後端
+**優點：**
+- ✅ 嵌入式系統支援更好
+- ✅ Bleak 庫維護更活躍
+- ✅ 編譯依賴更少
+
+**缺點：**
+- ⚠️ 需要額外的 Python 環境
+- ⚠️ HTTP/SSE 延遲稍高
+
+## 目錄結構
+
+```
+miband-hr-monitor/
+├── app/                    # Next.js 前端
+├── components/             # React 組件
+│   ├── HeartRateMonitor.jsx      # Node.js 版本
+│   └── HeartRateMonitorNew.jsx   # Python 版本
+├── lib/                    # 前端服務
+│   ├── bluetooth-service.js      # WebSocket 客戶端
+│   └── api-service.js            # REST API 客戶端
+├── server/                 # Node.js 後端
+│   └── bluetooth-scanner.js
+├── backend-python/         # Python 後端
+│   ├── main.py            # FastAPI 應用程式
+│   ├── run.py             # 啟動腳本
+│   └── requirements.txt   # Python 依賴
+└── package.json           # Node.js 依賴和腳本
 ```
 
-### 設備檢測
+## API 端點（Python 後端）
 
-```javascript
-// 主要檢測方法：設備名稱
-const isMiBand = localName && (
-  localName.includes('Xiaomi Smart Band') ||
-  localName.includes('Mi Smart Band')
-);
+### 設備管理
+- `GET /api/devices` - 獲取已檢測的設備列表
+- `POST /api/devices/{device_id}/select` - 選擇設備進行監控
 
-// 備用檢測：製造商數據
-if (hex.startsWith('5701') || hex.startsWith('0157')) {
-  // 小米公司 ID
-}
+### 心率數據
+- `GET /api/heartrate/current` - 獲取目前心率
+- `GET /api/heartrate/stream` - Server-Sent Events 即時數據流
+- `GET /api/heartrate/history/{device_id}` - 獲取歷史數據
+
+### 掃描控制
+- `GET /api/scanning/status` - 獲取掃描狀態
+- `POST /api/scanning/restart` - 重新啟動掃描
+
+## 嵌入式系統部署
+
+### NXP imx.93 或其他 ARM 系統
+
+1. **安裝 Python 3.8+**
+2. **安裝依賴**：
+   ```bash
+   cd backend-python
+   pip install -r requirements.txt
+   ```
+3. **啟動後端**：
+   ```bash
+   python run.py
+   ```
+4. **建置前端**：
+   ```bash
+   npm run build
+   npm start
+   ```
+
+### 權限設定（Linux）
+```bash
+# 藍牙權限
+sudo usermod -a -G bluetooth $USER
+
+# 或使用 sudo 執行
+sudo python backend-python/run.py
 ```
 
 ## 故障排除
 
-**未檢測到設備**
+**Node.js 後端問題**
+- 在 ARM 系統上編譯失敗 → 使用 Python 後端
+- `xpc-connection` 錯誤 → 安裝 @abandonware/noble
 
-- 確保 Mi Band 正在測量心率
-- 檢查藍牙權限（Linux 可能需要 sudo）
-- 確認手環未連接手機
+**Python 後端問題**
+- 藍牙權限問題 → 使用 sudo 或加入 bluetooth 群組
+- 模組找不到 → 確認虛擬環境已啟動
 
-**WebSocket 連線失敗**
-
-- 確認後端正在運行：`npm run scanner`
-- 檢查 8080 端口是否被占用
-
-**心率數值錯誤**
-
-- 本專案已修正此問題（其他專案常見問題）
+**共同問題**
+- 未檢測到設備 → 確保 Mi Band 正在測量心率
+- 連線失敗 → 檢查後端是否正在運行
 
 ## 開發指令
 
 ```bash
+# Node.js 版本
+npm run dev:full     # Node.js 後端 + 前端
+npm run scanner      # 只啟動 Node.js 後端
 npm run dev          # 只啟動前端
-npm run scanner      # 只啟動藍牙掃描後端
-npm run dev:full     # 同時啟動前後端
+
+# Python 版本
+npm run dev:python   # Python 後端 + 前端
+npm run python-backend  # 只啟動 Python 後端
+
+# 其他
 npm run build        # 建置生產版本
 npm run lint         # 程式碼檢查
 ```
+
+## 授權
+
+MIT License

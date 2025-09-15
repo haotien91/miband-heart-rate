@@ -1,4 +1,4 @@
-import HeartRateMonitor from '../components/HeartRateMonitor';
+import HeartRateMonitor from '../components/HeartRateMonitorNew';
 
 export default function Home() {
   return (

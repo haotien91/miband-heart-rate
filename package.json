@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "scanner": "node server/bluetooth-scanner.js",
-    "dev:full": "concurrently \"npm run scanner\" \"npm run dev\""
+    "python-backend": "cd backend-python && python run.py",
+    "dev:full": "concurrently \"npm run scanner\" \"npm run dev\"",
+    "dev:python": "concurrently \"npm run python-backend\" \"npm run dev\""
   },
   "dependencies": {
     "@abandonware/noble": "^1.9.2-26",
